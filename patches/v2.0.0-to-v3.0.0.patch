@@ -1,0 +1,53 @@
+diff --git a/ocs.user.js b/ocs.user.js
+index 18b9fc9..40c7aeb 100644
+--- a/ocs.user.js
++++ b/ocs.user.js
+@@ -21173,22 +21173,48 @@ self.onmessage = function (e) {
+           for (let attempt = 0; attempt < 6; attempt++) {
+             await $.sleep(1e3);
+             const container2 = doc.querySelector("#video .ans-videoquiz") || quiz.root;
+             const text = normalizeText(container2 == null ? void 0 : container2.innerText);
+             const submit = doc.querySelector("#videoquiz-submit");
++            const continueBtn = doc.querySelector("#videoquiz-continue");
+             const submitRect = submit == null ? void 0 : submit.getBoundingClientRect();
+             const submitVisible = !!(submitRect && submitRect.width > 0 && submitRect.height > 0);
++            const continueRect = continueBtn == null ? void 0 : continueBtn.getBoundingClientRect();
++            const continueVisible = !!(continueRect && continueRect.width > 0 && continueRect.height > 0);
+             if (/回答错误|答案错误|回答不正确|错误答案|重新答题|再试一次|未通过/.test(text)) {
+               return false;
+             }
++            if (/回答正确|答对了|恭喜你/.test(text) || continueVisible) {
++              if (continueVisible) {
++                continueBtn.click();
++                await $.sleep(500);
++              }
++              try {
++                await media.play();
++                media.playbackRate = playbackRate2;
++              } catch {
++              }
++              const components = Array.from(doc.querySelectorAll(".x-component-default"));
++              if (components.length) {
++                for (const com of components) {
++                  com.style.display = "none";
++                }
++              }
++              return true;
++            }
+             if (!container2 || !container2.isConnected || !submitVisible) {
+               const components = Array.from(doc.querySelectorAll(".x-component-default"));
+               if (components.length) {
+                 for (const com of components) {
+                   com.style.display = "none";
+                 }
+               }
++              try {
++                await media.play();
++                media.playbackRate = playbackRate2;
++              } catch {
++              }
+               return true;
+             }
+             if (media.ended || media.currentTime > beforeTime + 0.25) {
+               return true;
+             }

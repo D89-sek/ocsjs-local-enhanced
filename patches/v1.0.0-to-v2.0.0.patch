@@ -1,0 +1,109 @@
+diff --git a/ocs.user.js b/ocs.user.js
+index 42b1c3b..18b9fc9 100644
+--- a/ocs.user.js
++++ b/ocs.user.js
+@@ -21107,10 +21107,11 @@ self.onmessage = function (e) {
+       fixedVideoProgress();
+       const videoQuizStrategy = setting.videoQuizStrategy || "ignore";
+       let videoQuizInterval;
+       if (videoQuizStrategy === "random" || videoQuizStrategy === "answerer") {
+         let answering = false;
++        const blockedQuizUntil = new Map();
+         const normalizeText = (value) => String(value || "").replace(/\s+/g, " ").trim();
+         const findVideoQuiz = () => {
+           const submit = doc.querySelector("#videoquiz-submit");
+           if (!submit) {
+             return void 0;
+@@ -21165,22 +21166,36 @@ self.onmessage = function (e) {
+             type,
+             key: title + "::" + optionTexts.join("::")
+           };
+         };
+         const finishVideoQuiz = async (quiz) => {
++          const beforeTime = media.currentTime;
+           quiz.submit.click();
+-          await $.sleep(3e3);
+-          const container2 = doc.querySelector("#video .ans-videoquiz") || quiz.root;
+-          const components = Array.from(doc.querySelectorAll(".x-component-default"));
+-          if (container2) {
+-            container2.remove();
+-          }
+-          if (components.length) {
+-            for (const com of components) {
+-              com.style.display = "none";
++          for (let attempt = 0; attempt < 6; attempt++) {
++            await $.sleep(1e3);
++            const container2 = doc.querySelector("#video .ans-videoquiz") || quiz.root;
++            const text = normalizeText(container2 == null ? void 0 : container2.innerText);
++            const submit = doc.querySelector("#videoquiz-submit");
++            const submitRect = submit == null ? void 0 : submit.getBoundingClientRect();
++            const submitVisible = !!(submitRect && submitRect.width > 0 && submitRect.height > 0);
++            if (/回答错误|答案错误|回答不正确|错误答案|重新答题|再试一次|未通过/.test(text)) {
++              return false;
++            }
++            if (!container2 || !container2.isConnected || !submitVisible) {
++              const components = Array.from(doc.querySelectorAll(".x-component-default"));
++              if (components.length) {
++                for (const com of components) {
++                  com.style.display = "none";
++                }
++              }
++              return true;
++            }
++            if (media.ended || media.currentTime > beforeTime + 0.25) {
++              return true;
+             }
+           }
++          return false;
+         };
+         const answerWithQuestionBank = async (quiz) => {
+           const workOptions = CommonProject.scripts.settings.methods.getWorkOptions();
+           if (!workOptions.answererWrappers || workOptions.answererWrappers.length === 0) {
+             lib.$message.warn({
+@@ -21228,10 +21243,14 @@ self.onmessage = function (e) {
+           }
+           const quiz = findVideoQuiz();
+           if (!quiz) {
+             return;
+           }
++          const blockedUntil = blockedQuizUntil.get(quiz.key) || 0;
++          if (blockedUntil > Date.now()) {
++            return;
++          }
+           answering = true;
+           try {
+             let answered = false;
+             if (videoQuizStrategy === "random") {
+               quiz.optionEls[Math.floor(Math.random() * quiz.optionEls.length)]?.click();
+@@ -21239,19 +21258,30 @@ self.onmessage = function (e) {
+             } else {
+               lib.$message.info({ content: "正在使用全局题库回答视频题目...", duration: 5 });
+               answered = await answerWithQuestionBank(quiz);
+             }
+             if (answered) {
+-              await finishVideoQuiz(quiz);
++              const accepted = await finishVideoQuiz(quiz);
++              if (accepted) {
++                blockedQuizUntil.delete(quiz.key);
++              } else {
++                blockedQuizUntil.set(quiz.key, Date.now() + 30e3);
++                lib.$message.warn({
++                  content: "答案未通过校验，已暂停该题自动提交 30 秒。请在弹题中手动确认或等待题库返回更准确答案。",
++                  duration: 10
++                });
++              }
+             } else {
++              blockedQuizUntil.set(quiz.key, Date.now() + 30e3);
+               lib.$message.warn({
+                 content: "题库未返回可用答案，已保留视频题目，请手动选择并提交。",
+                 duration: 10
+               });
+             }
+           } catch (error) {
+             console.error("视频题目自动回答失败", error);
++            blockedQuizUntil.set(quiz.key, Date.now() + 30e3);
+             lib.$message.error({
+               content: "视频题目自动回答失败，请手动处理：" + (error == null ? void 0 : error.message),
+               duration: 10
+             });
+           } finally {

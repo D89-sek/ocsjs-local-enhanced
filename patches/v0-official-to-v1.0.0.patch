@@ -1,0 +1,227 @@
+diff --git a/ocs.user.js b/ocs.user.js
+index 1545479..42b1c3b 100644
+--- a/ocs.user.js
++++ b/ocs.user.js
+@@ -19512,10 +19512,11 @@ self.onmessage = function (e) {
+           videoQuizStrategy: {
+             label: "视频内题目",
+             tag: "select",
+             options: [
+               ["random", "随机答题"],
++              ["answerer", "题库/AI 辅助回答", "调用全局题库配置；找不到答案时等待手动答题"],
+               ["ignore", "忽略"]
+             ],
+             attrs: {
+               title: "视频有时在学习过程中会弹出题目，这个好像并不计算在分数内，所以可以忽略，视频可以正常观看，这里提供几个方法处理题目"
+             },
+@@ -21102,44 +21103,175 @@ self.onmessage = function (e) {
+         return;
+       }
+       state$4.study.videojs = videojs;
+       top$1.currentMedia = media;
+       fixedVideoProgress();
+-      if (setting.videoQuizStrategy === "random") {
+-        const loop = async () => {
+-          var _a;
+-          const submitBtn = () => doc.querySelector("#videoquiz-submit");
+-          if (submitBtn()) {
+-            const list = Array.from(doc.querySelectorAll(".ans-videoquiz-opt label"));
+-            const answer = list[Math.floor(Math.random() * list.length)];
+-            answer == null ? void 0 : answer.click();
+-            (_a = submitBtn()) == null ? void 0 : _a.click();
+-            await $.sleep(3e3);
+-            const container2 = doc.querySelector("#video .ans-videoquiz");
+-            const components = Array.from(doc.querySelectorAll(".x-component-default"));
+-            if (container2) {
+-              container2.remove();
+-            }
+-            if (components.length) {
+-              for (const com of components) {
+-                com.style.display = "none";
+-              }
++      const videoQuizStrategy = setting.videoQuizStrategy || "ignore";
++      let videoQuizInterval;
++      if (videoQuizStrategy === "random" || videoQuizStrategy === "answerer") {
++        let answering = false;
++        const normalizeText = (value) => String(value || "").replace(/\s+/g, " ").trim();
++        const findVideoQuiz = () => {
++          const submit = doc.querySelector("#videoquiz-submit");
++          if (!submit) {
++            return void 0;
++          }
++          const root2 = submit.closest(".ans-videoquiz") || doc.querySelector("#video .ans-videoquiz") || submit.parentElement;
++          if (!root2) {
++            return void 0;
++          }
++          const optionEls = Array.from(doc.querySelectorAll("#video .ans-videoquiz-opt label")).filter((el) => normalizeText(el.innerText));
++          if (optionEls.length === 0) {
++            return void 0;
++          }
++          const optionTexts = optionEls.map((el) => normalizeText(el.innerText));
++          const titleSelectors = [
++            ".ans-videoquiz-title",
++            ".ans-videoquiz-tit",
++            ".ans-videoquiz-question",
++            ".videoquiz-title",
++            ".question-title",
++            ".timu",
++            ".title"
++          ];
++          let titleEl = titleSelectors.map((selector) => root2.querySelector(selector)).find((el) => {
++            if (!el) {
++              return false;
+             }
++            const text = normalizeText(el.innerText);
++            return text.length > 1 && !optionTexts.includes(text);
++          });
++          let title = titleEl ? normalizeText(titleEl.innerText) : "";
++          if (!title) {
++            const clone = root2.cloneNode(true);
++            clone.querySelectorAll(".ans-videoquiz-opt,button,#videoquiz-submit,script,style").forEach((el) => el.remove());
++            title = normalizeText(clone.innerText);
++          }
++          for (const optionText of optionTexts) {
++            title = normalizeText(title.replace(optionText, ""));
++          }
++          title = title.replace(/^(单选题|多选题|判断题|单选|多选|判断)\s*/, "").trim();
++          if (!title) {
++            return void 0;
+           }
++          const inputs = optionEls.map((el) => el.querySelector("input")).filter(Boolean);
++          const type = inputs.some((input) => input.type === "checkbox") ? "multiple" : "single";
++          return {
++            root: root2,
++            submit,
++            optionEls,
++            optionTexts,
++            titleEl,
++            title,
++            type,
++            key: title + "::" + optionTexts.join("::")
++          };
++        };
++        const finishVideoQuiz = async (quiz) => {
++          quiz.submit.click();
+           await $.sleep(3e3);
+-          await loop();
++          const container2 = doc.querySelector("#video .ans-videoquiz") || quiz.root;
++          const components = Array.from(doc.querySelectorAll(".x-component-default"));
++          if (container2) {
++            container2.remove();
++          }
++          if (components.length) {
++            for (const com of components) {
++              com.style.display = "none";
++            }
++          }
++        };
++        const answerWithQuestionBank = async (quiz) => {
++          const workOptions = CommonProject.scripts.settings.methods.getWorkOptions();
++          if (!workOptions.answererWrappers || workOptions.answererWrappers.length === 0) {
++            lib.$message.warn({
++              content: "视频题目未自动回答：请先在全局设置中配置题库。",
++              duration: 10
++            });
++            return false;
++          }
++          const optionText = (el) => normalizeText(el == null ? void 0 : el.innerText);
++          const ctx = {
++            type: quiz.type,
++            answerSeparators: String(workOptions.answerSeparators || "").split(",").map((item) => item.trim()).filter(Boolean),
++            elements: { options: quiz.optionEls }
++          };
++          const answerer = createCommonAnswerer({
++            titleTransform: () => quiz.titleEl ? extractTextWithImages(quiz.titleEl) : { text: quiz.title, images: [] },
++            optionsTransform: () => {
++              const results = quiz.optionEls.map((el) => extractTextWithImages(el));
++              return {
++                text: results.map((item) => item.text).join("\n"),
++                images: results.flatMap((item) => item.images || [])
++              };
++            },
++            answererWrappers: workOptions.answererWrappers,
++            period: workOptions.period
++          });
++          const searchInfos = await answerer({}, ctx);
++          const hasAnswer = searchInfos.some((info) => info && Array.isArray(info.results) && info.results.some((item) => normalizeText(item == null ? void 0 : item.answer)));
++          if (!hasAnswer) {
++            return false;
++          }
++          const resolver = createDefaultQuestionResolver(ctx, optionText)[quiz.type];
++          if (!resolver) {
++            return false;
++          }
++          const result = await resolver(searchInfos, quiz.optionEls, async (_type, _answer, option) => {
++            option == null ? void 0 : option.click();
++            await $.sleep(300);
++          });
++          return !!result.finish;
+         };
+-        loop();
++        videoQuizInterval = setInterval(async () => {
++          if (answering) {
++            return;
++          }
++          const quiz = findVideoQuiz();
++          if (!quiz) {
++            return;
++          }
++          answering = true;
++          try {
++            let answered = false;
++            if (videoQuizStrategy === "random") {
++              quiz.optionEls[Math.floor(Math.random() * quiz.optionEls.length)]?.click();
++              answered = true;
++            } else {
++              lib.$message.info({ content: "正在使用全局题库回答视频题目...", duration: 5 });
++              answered = await answerWithQuestionBank(quiz);
++            }
++            if (answered) {
++              await finishVideoQuiz(quiz);
++            } else {
++              lib.$message.warn({
++                content: "题库未返回可用答案，已保留视频题目，请手动选择并提交。",
++                duration: 10
++              });
++            }
++          } catch (error) {
++            console.error("视频题目自动回答失败", error);
++            lib.$message.error({
++              content: "视频题目自动回答失败，请手动处理：" + (error == null ? void 0 : error.message),
++              duration: 10
++            });
++          } finally {
++            answering = false;
++          }
++        }, 3e3);
+       }
+       return new Promise((resolve, reject) => {
+         const reloadInterval = setInterval(() => {
+           const errorDiv = lib.$qs(doc, ".vjs-modal-dialog-content");
+           if (["视频文件损坏", "网络错误导致视频下载中途失败", "视频因格式不支持", "网络的问题无法加载"].some(
+             (s) => errorDiv == null ? void 0 : errorDiv.innerText.includes(s)
+           )) {
+             $console.error("检测到视频加载失败，即将跳过视频。");
+             lib.$message.error("检测到视频加载失败，即将跳过视频。");
++            if (videoQuizInterval) {
++              clearInterval(videoQuizInterval);
++            }
+             setTimeout(resolve, 3e3);
+           }
+         }, 3e3);
+         const playFunction = async () => {
+           if (hasFaceRecognition())
+@@ -21155,10 +21287,13 @@ self.onmessage = function (e) {
+         media.addEventListener("pause", playFunction);
+         media.addEventListener("ended", () => {
+           media.removeEventListener("pause", playFunction);
+           $console.log("视频播放完毕");
+           clearInterval(reloadInterval);
++          if (videoQuizInterval) {
++            clearInterval(videoQuizInterval);
++          }
+           resolve();
+         });
+         $console.log("视频开始播放");
+         media.volume = volume2;
+         media.currentTime = 0;

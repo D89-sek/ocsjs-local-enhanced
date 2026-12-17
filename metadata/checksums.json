@@ -1,0 +1,44 @@
+[
+  {
+    "version": "v0-official",
+    "path": "source/ocs.user.official-v5.8.1.js",
+    "bytes": 1082783,
+    "sha256": "E5CB82D954575BDD6116E17A0DDD61E94A5EB26CD81BE57FF4CA3B32E34DD04F"
+  },
+  {
+    "version": "v1.0.0",
+    "path": "versions/v1.0.0/ocs.user.js",
+    "bytes": 1088734,
+    "sha256": "259E5D2CCF7F0DD4268655652B24636402CA2EFA077C58A95E9B74223CB2DCCA"
+  },
+  {
+    "version": "v2.0.0",
+    "path": "versions/v2.0.0/ocs.user.js",
+    "bytes": 1090367,
+    "sha256": "97081A97B7DE56BE81592ADDC546D0EA0B8F64C5AF3406E6DC812D7C61896591"
+  },
+  {
+    "version": "v3.0.0",
+    "path": "versions/v3.0.0/ocs.user.js",
+    "bytes": 1091480,
+    "sha256": "6DB3125355F5D9922F6F52A656496FE8E56C262A64D83DCFDA84D34D1A1FB318"
+  },
+  {
+    "version": "v4.0.0",
+    "path": "versions/v4.0.0/ocs.user.js",
+    "bytes": 1091761,
+    "sha256": "9DFE40BBAD1FB7E280744832E6A53F6634E276DEBD4A2963E975583F8403D3E5"
+  },
+  {
+    "version": "v5.0.0",
+    "path": "versions/v5.0.0/ocs.user.js",
+    "bytes": 1093044,
+    "sha256": "BC3FBEEA21D8AF5556B130EC0CD8142EA87561068AA4B83349CC5C793F3E99C1"
+  },
+  {
+    "version": "v6.0.0",
+    "path": "versions/v6.0.0/ocs.user.js",
+    "bytes": 1093310,
+    "sha256": "8B6EC056744055340799EABF97EAC079142749169DDD30715370997C7EA61DDD"
+  }
+]

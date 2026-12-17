@@ -1,0 +1,24 @@
+diff --git a/ocs.user.js b/ocs.user.js
+index 40c7aeb..396d374 100644
+--- a/ocs.user.js
++++ b/ocs.user.js
+@@ -15238,13 +15238,18 @@ ${content}</tr>
+         matches: [["所有页面", /.*/]],
+         hideInPanel: true,
+         priority: 1,
+         onstart() {
+           function disableDialog(msg) {
++            const text = String(msg == null ? "" : msg);
++            if (/视频播放异常|请刷新重试|code\s*=\s*1/i.test(text)) {
++              console.warn("[OCS] 已忽略视频播放异常提示，继续页面流程：", text);
++              return;
++            }
+             lib.$modal.alert({
+               profile: "弹窗来自：" + location.origin,
+-              content: msg
++              content: text
+             });
+           }
+           try {
+             lib.$gm.unsafeWindow.alert = disableDialog;
+             window.alert = disableDialog;

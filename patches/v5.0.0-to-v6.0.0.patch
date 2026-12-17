@@ -1,0 +1,19 @@
+diff --git a/ocs.user.js b/ocs.user.js
+index 7be0af4..29b24f8 100644
+--- a/ocs.user.js
++++ b/ocs.user.js
+@@ -21362,11 +21362,13 @@ self.onmessage = function (e) {
+             try {
+               const attachment = Array.from(cardsWindow.attachments || []).find((item) => {
+                 const jobid = item.jobid || (item.property == null ? void 0 : item.property._jobid);
+                 return videoJobId && String(jobid) === String(videoJobId);
+               });
+-              if (attachment == null ? void 0 : attachment.isPassed) {
++              const jobContainer = videoWindow == null ? void 0 : videoWindow.frameElement.closest(".ans-attach-ct");
++              const finishedByPage = !!(jobContainer == null ? void 0 : jobContainer.classList.contains("ans-job-finished"));
++              if ((attachment == null ? void 0 : attachment.isPassed) || finishedByPage) {
+                 serverConfirmed = true;
+                 break;
+               }
+             } catch {
+             }

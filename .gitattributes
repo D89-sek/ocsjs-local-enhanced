@@ -1,0 +1,9 @@
+# Preserve exact bytes for userscripts and generated patches.
+*.js -text
+*.patch -text
+
+# Keep documentation and metadata portable.
+*.md text eol=lf
+*.json text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf

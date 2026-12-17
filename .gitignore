@@ -1,0 +1,17 @@
+# Browser profiles and personal data
+OCSEdgeProfile*/
+*.sqlite
+*.db
+cookies*
+*.log
+
+# Local secrets and environment files
+.env
+.env.*
+*.token
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

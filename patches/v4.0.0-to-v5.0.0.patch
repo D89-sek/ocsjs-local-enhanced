@@ -1,0 +1,49 @@
+diff --git a/ocs.user.js b/ocs.user.js
+index 396d374..7be0af4 100644
+--- a/ocs.user.js
++++ b/ocs.user.js
+@@ -21344,17 +21344,43 @@ self.onmessage = function (e) {
+             media.play();
+             media.playbackRate = playbackRate2;
+           }
+         };
+         media.addEventListener("pause", playFunction);
+-        media.addEventListener("ended", () => {
++        media.addEventListener("ended", async () => {
+           media.removeEventListener("pause", playFunction);
+           $console.log("视频播放完毕");
+           clearInterval(reloadInterval);
+           if (videoQuizInterval) {
+             clearInterval(videoQuizInterval);
+           }
++          const videoWindow = doc.defaultView;
++          const cardsWindow = videoWindow == null ? void 0 : videoWindow.parent;
++          const videoJobId = videoWindow == null ? void 0 : videoWindow.videoJobId;
++          let serverConfirmed = false;
++          for (let attempt = 0; attempt < 65; attempt++) {
++            await $.sleep(1e3);
++            try {
++              const attachment = Array.from(cardsWindow.attachments || []).find((item) => {
++                const jobid = item.jobid || (item.property == null ? void 0 : item.property._jobid);
++                return videoJobId && String(jobid) === String(videoJobId);
++              });
++              if (attachment == null ? void 0 : attachment.isPassed) {
++                serverConfirmed = true;
++                break;
++              }
++            } catch {
++            }
++          }
++          if (!serverConfirmed) {
++            const message = "视频已结束，但超星尚未确认任务点完成。请保持页面打开，避免立即切换章节。";
++            $console.warn(message);
++            lib.$message.warn({ content: message, duration: 10 });
++            await $.sleep(10e3);
++          } else {
++            $console.log("超星已确认视频任务点完成");
++          }
+           resolve();
+         });
+         $console.log("视频开始播放");
+         media.volume = volume2;
+         media.currentTime = 0;
